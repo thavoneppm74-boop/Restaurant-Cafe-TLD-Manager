@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f766e" />
+      <stop offset="55%" stop-color="#14b8a6" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+    <linearGradient id="cupGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f0fdfa" />
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7" />
+      <stop offset="100%" stop-color="#fde68a" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <circle cx="256" cy="256" r="192" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.28)" stroke-width="4" />
+  <path d="M180 128 C180 105, 205 105, 205 84 M236 118 C236 92, 264 92, 264 68 M292 128 C292 105, 317 105, 317 84" stroke="#fef3c7" stroke-width="14" stroke-linecap="round" fill="none" opacity="0.92" />
+  <path d="M142 184 H338 V276 C338 332, 294 374, 240 374 C186 374, 142 332, 142 276 Z" fill="url(#cupGrad)" />
+  <path d="M338 206 H364 C390 206, 408 224, 408 250 C408 276, 390 296, 364 296 H338" fill="none" stroke="url(#cupGrad)" stroke-width="22" stroke-linecap="round" />
+  <ellipse cx="240" cy="396" rx="126" ry="18" fill="url(#accentGrad)" opacity="0.95" />
+  <text x="240" y="295" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="68" fill="#0f766e" letter-spacing="-2">TLD</text>
+</svg>

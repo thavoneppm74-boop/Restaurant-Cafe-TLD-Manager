@@ -1,0 +1,553 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'designingwebappsalls@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStaff() {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/staff_users/$(request.auth.uid))
+      );
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNum(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // ---- Validation Blueprints ----
+
+    function isValidStorePublic(data) {
+      return data.keys().hasAll(['branchId', 'isPublic', 'storeName', 'onlineOrderingEnabled', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'isPublic', 'storeName', 'tagline', 'address', 'phone', 'openHours', 'onlineOrderingEnabled', 'loyaltyScanBonus', 'loyaltyPointsPer10k', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && data.isPublic is bool
+        && isStr(data.storeName, 1, 120)
+        && (!('tagline' in data) || isStr(data.tagline, 0, 200))
+        && (!('address' in data) || isStr(data.address, 0, 200))
+        && (!('phone' in data) || isStr(data.phone, 0, 40))
+        && (!('openHours' in data) || isStr(data.openHours, 0, 80))
+        && data.onlineOrderingEnabled is bool
+        && (!('loyaltyScanBonus' in data) || isNum(data.loyaltyScanBonus, 0, 10000))
+        && (!('loyaltyPointsPer10k' in data) || isNum(data.loyaltyPointsPer10k, 0, 10000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll(['branchId', 'isPublic', 'name', 'category', 'price', 'station', 'isAvailable', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'isPublic', 'name', 'category', 'price', 'cost', 'station', 'trackStock', 'stockQty', 'minStock', 'unit', 'isAvailable', 'description', 'recipeIngredients', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && data.isPublic is bool
+        && isStr(data.name, 1, 120)
+        && isStr(data.category, 1, 80)
+        && isNum(data.price, 0, 100000000)
+        && (!('cost' in data) || isNum(data.cost, 0, 100000000))
+        && data.station in ['kitchen', 'bar', 'cafe']
+        && (!('trackStock' in data) || data.trackStock is bool)
+        && (!('stockQty' in data) || isNum(data.stockQty, -100000, 1000000))
+        && (!('minStock' in data) || isNum(data.minStock, 0, 1000000))
+        && (!('unit' in data) || isStr(data.unit, 0, 32))
+        && data.isAvailable is bool
+        && (!('description' in data) || isStr(data.description, 0, 300))
+        && (!('recipeIngredients' in data) || (data.recipeIngredients is list && data.recipeIngredients.size() <= 20))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidZone(data) {
+      return data.keys().hasAll(['branchId', 'isPublic', 'name', 'sortOrder', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'isPublic', 'name', 'sortOrder', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && data.isPublic is bool
+        && isStr(data.name, 1, 80)
+        && isNum(data.sortOrder, 0, 1000)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDiningTable(data) {
+      return data.keys().hasAll(['branchId', 'isPublic', 'name', 'zoneName', 'seats', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'isPublic', 'name', 'zoneId', 'zoneName', 'seats', 'tableType', 'status', 'activeBillId', 'guestCount', 'reservedNote', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && data.isPublic is bool
+        && isStr(data.name, 1, 64)
+        && (!('zoneId' in data) || isStr(data.zoneId, 0, 64))
+        && isStr(data.zoneName, 1, 80)
+        && isNum(data.seats, 1, 100)
+        && (!('tableType' in data) || data.tableType in ['couple', 'family', 'vip', 'cafe', 'delivery'])
+        && data.status in ['free', 'occupied', 'reserved']
+        && (!('activeBillId' in data) || isStr(data.activeBillId, 0, 128))
+        && (!('guestCount' in data) || isNum(data.guestCount, 0, 100))
+        && (!('reservedNote' in data) || isStr(data.reservedNote, 0, 120))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPromotion(data) {
+      return data.keys().hasAll(['branchId', 'isPublic', 'name', 'discountType', 'value', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'isPublic', 'name', 'code', 'discountType', 'value', 'minSpend', 'active', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && data.isPublic is bool
+        && isStr(data.name, 1, 120)
+        && (!('code' in data) || isStr(data.code, 0, 40))
+        && data.discountType in ['percent', 'fixed']
+        && isNum(data.value, 0, 100000000)
+        && (!('minSpend' in data) || isNum(data.minSpend, 0, 100000000))
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOnlineOrder(data) {
+      return data.keys().hasAll(['branchId', 'orderNumber', 'requestType', 'customerName', 'customerPhone', 'items', 'totalAmount', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'orderNumber', 'requestType', 'tableId', 'tableName', 'guestCount', 'customerName', 'customerPhone', 'memberCode', 'reservationTime', 'note', 'items', 'totalAmount', 'status', 'createdAt', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && isStr(data.orderNumber, 1, 40)
+        && data.requestType in ['dine_in_qr', 'takeaway_qr', 'delivery_qr', 'table_booking']
+        && (!('tableId' in data) || isStr(data.tableId, 0, 64))
+        && (!('tableName' in data) || isStr(data.tableName, 0, 64))
+        && (!('guestCount' in data) || isNum(data.guestCount, 0, 100))
+        && isStr(data.customerName, 1, 100)
+        && isStr(data.customerPhone, 4, 32)
+        && (!('memberCode' in data) || isStr(data.memberCode, 0, 64))
+        && (!('reservationTime' in data) || isStr(data.reservationTime, 0, 64))
+        && (!('note' in data) || isStr(data.note, 0, 300))
+        && data.items is list && data.items.size() <= 50
+        && isNum(data.totalAmount, 0, 1000000000)
+        && data.status in ['pending', 'accepted', 'rejected', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOnlineOrderTicket(data) {
+      return data.keys().hasAll(['branchId', 'orderNumber', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'orderNumber', 'tableName', 'status', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && isStr(data.orderNumber, 1, 40)
+        && (!('tableName' in data) || isStr(data.tableName, 0, 64))
+        && data.status in ['pending', 'accepted', 'preparing', 'ready', 'completed', 'rejected']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBill(data) {
+      return data.keys().hasAll(['branchId', 'billNumber', 'orderType', 'status', 'items', 'totalAmount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'billNumber', 'orderType', 'status', 'tableId', 'tableName', 'guestCount', 'checkInTime', 'reservationTime', 'customerId', 'customerName', 'customerPhone', 'note', 'items', 'subtotal', 'discountAmount', 'vatAmount', 'serviceChargeAmount', 'totalAmount', 'paidAmount', 'debtAmount', 'paymentMethod', 'isHidden', 'staffName', 'shiftId', 'createdAt', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && isStr(data.billNumber, 1, 40)
+        && data.orderType in ['dine_in', 'takeaway', 'delivery', 'online_booking']
+        && data.status in ['open', 'held', 'credit', 'paid', 'voided']
+        && (!('tableId' in data) || isStr(data.tableId, 0, 64))
+        && (!('tableName' in data) || isStr(data.tableName, 0, 64))
+        && (!('guestCount' in data) || isNum(data.guestCount, 0, 100))
+        && (!('checkInTime' in data) || isStr(data.checkInTime, 0, 40))
+        && (!('reservationTime' in data) || isStr(data.reservationTime, 0, 64))
+        && (!('customerId' in data) || isStr(data.customerId, 0, 64))
+        && (!('customerName' in data) || isStr(data.customerName, 0, 100))
+        && (!('customerPhone' in data) || isStr(data.customerPhone, 0, 32))
+        && (!('note' in data) || isStr(data.note, 0, 300))
+        && data.items is list && data.items.size() <= 100
+        && (!('subtotal' in data) || isNum(data.subtotal, 0, 1000000000))
+        && (!('discountAmount' in data) || isNum(data.discountAmount, 0, 1000000000))
+        && (!('vatAmount' in data) || isNum(data.vatAmount, 0, 1000000000))
+        && (!('serviceChargeAmount' in data) || isNum(data.serviceChargeAmount, 0, 1000000000))
+        && isNum(data.totalAmount, 0, 1000000000)
+        && (!('paidAmount' in data) || isNum(data.paidAmount, 0, 1000000000))
+        && (!('debtAmount' in data) || isNum(data.debtAmount, 0, 1000000000))
+        && (!('paymentMethod' in data) || isStr(data.paymentMethod, 0, 40))
+        && (!('isHidden' in data) || data.isHidden is bool)
+        && (!('staffName' in data) || isStr(data.staffName, 0, 80))
+        && (!('shiftId' in data) || isStr(data.shiftId, 0, 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['branchId', 'name', 'phone', 'memberCode', 'tier', 'points', 'scanCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'name', 'phone', 'memberCode', 'tier', 'points', 'scanCount', 'visitCount', 'totalSpent', 'creditBalance', 'createdAt', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && isStr(data.name, 1, 100)
+        && isStr(data.phone, 4, 32)
+        && isStr(data.memberCode, 1, 64)
+        && data.tier in ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond']
+        && isNum(data.points, 0, 100000000)
+        && isNum(data.scanCount, 0, 1000000)
+        && (!('visitCount' in data) || isNum(data.visitCount, 0, 1000000))
+        && (!('totalSpent' in data) || isNum(data.totalSpent, 0, 10000000000))
+        && (!('creditBalance' in data) || isNum(data.creditBalance, 0, 10000000000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIngredient(data) {
+      return data.keys().hasAll(['branchId', 'name', 'unit', 'stockQty', 'minThreshold', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'name', 'unit', 'stockQty', 'minThreshold', 'costPerUnit', 'supplierName', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && isStr(data.name, 1, 120)
+        && isStr(data.unit, 1, 32)
+        && isNum(data.stockQty, -100000, 10000000)
+        && isNum(data.minThreshold, 0, 10000000)
+        && (!('costPerUnit' in data) || isNum(data.costPerUnit, 0, 100000000))
+        && (!('supplierName' in data) || isStr(data.supplierName, 0, 100))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockLog(data) {
+      return data.keys().hasAll(['branchId', 'targetName', 'changeQty', 'reason', 'createdAt'])
+        && data.keys().hasOnly(['branchId', 'targetName', 'changeQty', 'reason', 'staffName', 'createdAt'])
+        && isStr(data.branchId, 1, 64)
+        && isStr(data.targetName, 1, 120)
+        && isNum(data.changeQty, -1000000, 1000000)
+        && isStr(data.reason, 1, 120)
+        && (!('staffName' in data) || isStr(data.staffName, 0, 80))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBeerDeposit(data) {
+      return data.keys().hasAll(['branchId', 'depositCode', 'customerName', 'itemName', 'qtyRemaining', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'depositCode', 'customerName', 'customerPhone', 'itemName', 'qtyRemaining', 'qtyTotal', 'expiryDate', 'status', 'createdAt', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && isStr(data.depositCode, 1, 40)
+        && isStr(data.customerName, 1, 100)
+        && (!('customerPhone' in data) || isStr(data.customerPhone, 0, 32))
+        && isStr(data.itemName, 1, 120)
+        && isNum(data.qtyRemaining, 0, 10000)
+        && (!('qtyTotal' in data) || isNum(data.qtyTotal, 0, 10000))
+        && (!('expiryDate' in data) || isStr(data.expiryDate, 0, 40))
+        && data.status in ['active', 'redeemed', 'expired']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffMember(data) {
+      return data.keys().hasAll(['branchId', 'name', 'roleLevel', 'isActive', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'name', 'roleLevel', 'pinCode', 'phone', 'isActive', 'isClockedIn', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && isStr(data.name, 1, 100)
+        && isStr(data.roleLevel, 1, 40)
+        && (!('pinCode' in data) || isStr(data.pinCode, 0, 16))
+        && (!('phone' in data) || isStr(data.phone, 0, 32))
+        && data.isActive is bool
+        && (!('isClockedIn' in data) || data.isClockedIn is bool)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShift(data) {
+      return data.keys().hasAll(['branchId', 'staffName', 'openingCash', 'status', 'openedAt', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'staffName', 'openingCash', 'closingCash', 'status', 'openedAt', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && isStr(data.staffName, 1, 100)
+        && isNum(data.openingCash, 0, 10000000000)
+        && (!('closingCash' in data) || isNum(data.closingCash, 0, 10000000000))
+        && data.status in ['open', 'closed']
+        && data.openedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll(['branchId', 'storeName', 'autoHideBillMinutes', 'soundOnlineBooking', 'soundKitchenReady', 'updatedAt'])
+        && data.keys().hasOnly(['branchId', 'storeName', 'address', 'phone', 'openHours', 'autoHideBillMinutes', 'soundOnlineBooking', 'soundKitchenReady', 'soundVolume', 'loyaltyScanBonus', 'loyaltyPointsPer10k', 'loyaltySilverPts', 'loyaltyGoldPts', 'loyaltyPlatinumPts', 'loyaltyDiamondPts', 'vatRate', 'serviceChargeRate', 'cardFeePercent', 'currencyRateTHB', 'currencyRateUSD', 'autoPrintKitchen', 'allowPartialPayment', 'receiptFooter', 'cfdMessage', 'banks', 'deliveryProviders', 'managerPin', 'updatedAt'])
+        && isStr(data.branchId, 1, 64)
+        && isStr(data.storeName, 1, 120)
+        && (!('address' in data) || isStr(data.address, 0, 200))
+        && (!('phone' in data) || isStr(data.phone, 0, 40))
+        && (!('openHours' in data) || isStr(data.openHours, 0, 80))
+        && isNum(data.autoHideBillMinutes, 0, 1440)
+        && data.soundOnlineBooking is bool
+        && data.soundKitchenReady is bool
+        && (!('soundVolume' in data) || isNum(data.soundVolume, 0, 1))
+        && (!('loyaltyScanBonus' in data) || isNum(data.loyaltyScanBonus, 0, 10000))
+        && (!('loyaltyPointsPer10k' in data) || isNum(data.loyaltyPointsPer10k, 0, 10000))
+        && (!('loyaltySilverPts' in data) || isNum(data.loyaltySilverPts, 0, 1000000))
+        && (!('loyaltyGoldPts' in data) || isNum(data.loyaltyGoldPts, 0, 1000000))
+        && (!('loyaltyPlatinumPts' in data) || isNum(data.loyaltyPlatinumPts, 0, 1000000))
+        && (!('loyaltyDiamondPts' in data) || isNum(data.loyaltyDiamondPts, 0, 1000000))
+        && (!('vatRate' in data) || isNum(data.vatRate, 0, 100))
+        && (!('serviceChargeRate' in data) || isNum(data.serviceChargeRate, 0, 100))
+        && (!('cardFeePercent' in data) || isNum(data.cardFeePercent, 0, 50))
+        && (!('currencyRateTHB' in data) || isNum(data.currencyRateTHB, 0, 100000))
+        && (!('currencyRateUSD' in data) || isNum(data.currencyRateUSD, 0, 1000000))
+        && (!('autoPrintKitchen' in data) || data.autoPrintKitchen is bool)
+        && (!('allowPartialPayment' in data) || data.allowPartialPayment is bool)
+        && (!('receiptFooter' in data) || isStr(data.receiptFooter, 0, 200))
+        && (!('cfdMessage' in data) || isStr(data.cfdMessage, 0, 200))
+        && (!('banks' in data) || (data.banks is list && data.banks.size() <= 10))
+        && (!('deliveryProviders' in data) || (data.deliveryProviders is list && data.deliveryProviders.size() <= 10))
+        && (!('managerPin' in data) || isStr(data.managerPin, 0, 16))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['branchId', 'action', 'actorName', 'details', 'createdAt'])
+        && data.keys().hasOnly(['branchId', 'action', 'actorName', 'details', 'createdAt'])
+        && isStr(data.branchId, 1, 64)
+        && isStr(data.action, 1, 80)
+        && isStr(data.actorName, 1, 100)
+        && isStr(data.details, 1, 300)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStaffAccess(data) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && isStr(data.uid, 1, 128)
+        && (!('email' in data) || isStr(data.email, 3, 120))
+        && data.role in ['admin', 'manager', 'cashier', 'waiter', 'chef']
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+
+    match /store_public/{branchId} {
+      allow get: if isValidId(branchId) && (existing().isPublic == true || isStaff());
+      allow list: if existing().isPublic == true || (isStaff() && existing().branchId == 'main');
+      allow create: if isStaff() && isValidId(branchId) && isValidStorePublic(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isStaff() && isValidId(branchId) && isValidStorePublic(incoming()) && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'tagline', 'address', 'phone', 'openHours', 'onlineOrderingEnabled', 'loyaltyScanBonus', 'loyaltyPointsPer10k', 'isPublic', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /menu_items/{itemId} {
+      allow get: if isValidId(itemId) && (existing().isPublic == true || isStaff());
+      allow list: if existing().isPublic == true || (isStaff() && existing().branchId == 'main');
+      allow create: if isStaff() && isValidId(itemId) && isValidMenuItem(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isStaff() && isValidId(itemId) && isValidMenuItem(incoming()) && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isPublic', 'name', 'category', 'price', 'cost', 'station', 'trackStock', 'stockQty', 'minStock', 'unit', 'isAvailable', 'description', 'recipeIngredients', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /zones/{zoneId} {
+      allow get: if isValidId(zoneId) && (existing().isPublic == true || isStaff());
+      allow list: if existing().isPublic == true || (isStaff() && existing().branchId == 'main');
+      allow create: if isStaff() && isValidId(zoneId) && isValidZone(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isStaff() && isValidId(zoneId) && isValidZone(incoming()) && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isPublic', 'name', 'sortOrder', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(zoneId);
+    }
+
+    match /tables/{tableId} {
+      allow get: if isValidId(tableId) && (existing().isPublic == true || isStaff());
+      allow list: if existing().isPublic == true || (isStaff() && existing().branchId == 'main');
+      allow create: if isStaff() && isValidId(tableId) && isValidDiningTable(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isStaff() && isValidId(tableId) && isValidDiningTable(incoming()) && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isPublic', 'name', 'zoneId', 'zoneName', 'seats', 'tableType', 'status', 'activeBillId', 'guestCount', 'reservedNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(tableId);
+    }
+
+    match /promotions/{promoId} {
+      allow get: if isValidId(promoId) && (existing().isPublic == true || isStaff());
+      allow list: if existing().isPublic == true || (isStaff() && existing().branchId == 'main');
+      allow create: if isStaff() && isValidId(promoId) && isValidPromotion(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isStaff() && isValidId(promoId) && isValidPromotion(incoming()) && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isPublic', 'name', 'code', 'discountType', 'value', 'minSpend', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(promoId);
+    }
+
+    match /online_orders/{orderId} {
+      allow get: if isValidId(orderId) && isStaff();
+      allow list: if isStaff() && existing().branchId == 'main';
+      allow create: if isValidId(orderId)
+        && isValidOnlineOrder(incoming())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isStaff()
+        && isValidId(orderId)
+        && isValidOnlineOrder(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().status in ['pending', 'accepted'] || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'tableId', 'tableName', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /online_order_tickets/{orderId} {
+      allow get: if isValidId(orderId);
+      allow list: if isStaff() && existing().branchId == 'main';
+      allow create: if isValidId(orderId)
+        && isValidOnlineOrderTicket(incoming())
+        && (incoming().status == 'pending' || isStaff())
+        && incoming().updatedAt == request.time;
+      allow update: if isStaff()
+        && isValidId(orderId)
+        && isValidOnlineOrderTicket(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'tableName', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /bills/{billId} {
+      allow get: if isValidId(billId) && isStaff();
+      allow list: if isStaff() && existing().branchId == 'main';
+      allow create: if isStaff()
+        && isValidId(billId)
+        && isValidBill(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isStaff()
+        && isValidId(billId)
+        && isValidBill(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().status in ['open', 'held', 'credit'] || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'orderType', 'status', 'tableId', 'tableName', 'guestCount', 'checkInTime',
+          'reservationTime', 'customerId', 'customerName', 'customerPhone', 'note',
+          'items', 'subtotal', 'discountAmount', 'vatAmount', 'serviceChargeAmount',
+          'totalAmount', 'paidAmount', 'debtAmount', 'paymentMethod', 'isHidden', 'staffName', 'shiftId', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(billId);
+    }
+
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isStaff();
+      allow list: if isStaff() && existing().branchId == 'main';
+      allow create: if isStaff()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isStaff()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'tier', 'points', 'scanCount', 'visitCount', 'totalSpent', 'creditBalance', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(customerId);
+    }
+
+    match /ingredients/{ingredientId} {
+      allow get: if isValidId(ingredientId) && isStaff();
+      allow list: if isStaff() && existing().branchId == 'main';
+      allow create: if isStaff() && isValidId(ingredientId) && isValidIngredient(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isStaff()
+        && isValidId(ingredientId)
+        && isValidIngredient(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'unit', 'stockQty', 'minThreshold', 'costPerUnit', 'supplierName', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(ingredientId);
+    }
+
+    match /stock_logs/{logId} {
+      allow get: if isValidId(logId) && isStaff();
+      allow list: if isStaff() && existing().branchId == 'main';
+      allow create: if isStaff() && isValidId(logId) && isValidStockLog(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /beer_deposits/{depositId} {
+      allow get: if isValidId(depositId) && isStaff();
+      allow list: if isStaff() && existing().branchId == 'main';
+      allow create: if isStaff()
+        && isValidId(depositId)
+        && isValidBeerDeposit(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isStaff()
+        && isValidId(depositId)
+        && isValidBeerDeposit(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['qtyRemaining', 'status', 'expiryDate', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(depositId);
+    }
+
+    match /staff_members/{memberId} {
+      allow get: if isValidId(memberId) && isStaff();
+      allow list: if isStaff() && existing().branchId == 'main';
+      allow create: if isAdmin() && isValidId(memberId) && isValidStaffMember(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isStaff()
+        && isValidId(memberId)
+        && isValidStaffMember(incoming())
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly(['isClockedIn', 'updatedAt']));
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    match /shifts/{shiftId} {
+      allow get: if isValidId(shiftId) && isStaff();
+      allow list: if isStaff() && existing().branchId == 'main';
+      allow create: if isStaff()
+        && isValidId(shiftId)
+        && isValidShift(incoming())
+        && incoming().openedAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isStaff()
+        && isValidId(shiftId)
+        && isValidShift(incoming())
+        && incoming().openedAt == existing().openedAt
+        && incoming().updatedAt == request.time
+        && (existing().status == 'open' || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['closingCash', 'status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(shiftId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isStaff();
+      allow list: if isStaff() && existing().branchId == 'main';
+      allow create: if isAdmin() && isValidId(settingId) && isValidStoreSettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isStaff()
+        && isValidId(settingId)
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'storeName', 'address', 'phone', 'openHours', 'autoHideBillMinutes',
+          'soundOnlineBooking', 'soundKitchenReady', 'soundVolume',
+          'loyaltyScanBonus', 'loyaltyPointsPer10k', 'loyaltySilverPts', 'loyaltyGoldPts', 'loyaltyPlatinumPts', 'loyaltyDiamondPts',
+          'vatRate', 'serviceChargeRate', 'cardFeePercent', 'currencyRateTHB', 'currencyRateUSD',
+          'autoPrintKitchen', 'allowPartialPayment', 'receiptFooter', 'cfdMessage', 'banks', 'deliveryProviders', 'managerPin', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isStaff();
+      allow list: if isStaff() && existing().branchId == 'main';
+      allow create: if isStaff() && isValidId(logId) && isValidAuditLog(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /staff_users/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
+      allow list: if isAdmin() && existing().role in ['admin', 'manager', 'cashier', 'waiter', 'chef'];
+      allow create: if isAdmin() && isValidId(userId) && isValidStaffAccess(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(userId) && isValidStaffAccess(incoming()) && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'email']);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
+      allow list: if isAdmin() && existing().role == 'admin';
+      allow create: if isAdmin() && isValidId(userId) && isValidStaffAccess(incoming()) && incoming().role == 'admin' && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

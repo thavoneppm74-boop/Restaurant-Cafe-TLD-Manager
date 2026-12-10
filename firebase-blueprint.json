@@ -1,0 +1,403 @@
+{
+  "entities": {
+    "StorePublic": {
+      "title": "StorePublic",
+      "description": "Public store metadata for QR self-ordering and customer display",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "isPublic": { "type": "boolean" },
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "openHours": { "type": "string", "maxLength": 80 },
+        "onlineOrderingEnabled": { "type": "boolean" },
+        "loyaltyScanBonus": { "type": "number" },
+        "loyaltyPointsPer10k": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "isPublic", "storeName", "onlineOrderingEnabled", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Restaurant and cafe menu product",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "isPublic": { "type": "boolean" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "price": { "type": "number" },
+        "cost": { "type": "number" },
+        "station": { "type": "string", "enum": ["kitchen", "bar", "cafe"] },
+        "trackStock": { "type": "boolean" },
+        "stockQty": { "type": "number" },
+        "minStock": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 32 },
+        "isAvailable": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 300 },
+        "recipeIngredients": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "isPublic", "name", "category", "price", "station", "isAvailable", "updatedAt"]
+    },
+    "Zone": {
+      "title": "Zone",
+      "description": "Dining or seating zone",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "isPublic": { "type": "boolean" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "isPublic", "name", "sortOrder", "updatedAt"]
+    },
+    "DiningTable": {
+      "title": "DiningTable",
+      "description": "Table entity with public occupancy status (no PII)",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "isPublic": { "type": "boolean" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "zoneId": { "type": "string", "maxLength": 64 },
+        "zoneName": { "type": "string", "maxLength": 80 },
+        "seats": { "type": "number" },
+        "tableType": { "type": "string", "enum": ["couple", "family", "vip", "cafe", "delivery"] },
+        "status": { "type": "string", "enum": ["free", "occupied", "reserved"] },
+        "activeBillId": { "type": "string", "maxLength": 128 },
+        "guestCount": { "type": "number" },
+        "reservedNote": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "isPublic", "name", "zoneName", "seats", "status", "updatedAt"]
+    },
+    "Promotion": {
+      "title": "Promotion",
+      "description": "Discount or coupon rule",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "isPublic": { "type": "boolean" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "code": { "type": "string", "maxLength": 40 },
+        "discountType": { "type": "string", "enum": ["percent", "fixed"] },
+        "value": { "type": "number" },
+        "minSpend": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "isPublic", "name", "discountType", "value", "active", "updatedAt"]
+    },
+    "OnlineOrder": {
+      "title": "OnlineOrder",
+      "description": "Customer mobile QR order or table reservation",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "requestType": { "type": "string", "enum": ["dine_in_qr", "takeaway_qr", "delivery_qr", "table_booking"] },
+        "tableId": { "type": "string", "maxLength": 64 },
+        "tableName": { "type": "string", "maxLength": 64 },
+        "guestCount": { "type": "number" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "customerPhone": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "memberCode": { "type": "string", "maxLength": 64 },
+        "reservationTime": { "type": "string", "maxLength": 64 },
+        "note": { "type": "string", "maxLength": 300 },
+        "items": { "type": "array" },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "orderNumber", "requestType", "customerName", "customerPhone", "items", "totalAmount", "status", "createdAt", "updatedAt"]
+    },
+    "OnlineOrderTicket": {
+      "title": "OnlineOrderTicket",
+      "description": "Non-PII live order tracking status for customer device",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "tableName": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "preparing", "ready", "completed", "rejected"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "orderNumber", "status", "updatedAt"]
+    },
+    "Bill": {
+      "title": "Bill",
+      "description": "POS order bill and kitchen status",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "billNumber": { "type": "string", "maxLength": 40 },
+        "orderType": { "type": "string", "enum": ["dine_in", "takeaway", "delivery", "online_booking"] },
+        "status": { "type": "string", "enum": ["open", "held", "credit", "paid", "voided"] },
+        "tableId": { "type": "string", "maxLength": 64 },
+        "tableName": { "type": "string", "maxLength": 64 },
+        "guestCount": { "type": "number" },
+        "checkInTime": { "type": "string", "maxLength": 40 },
+        "reservationTime": { "type": "string", "maxLength": 64 },
+        "customerId": { "type": "string", "maxLength": 64 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "customerPhone": { "type": "string", "maxLength": 32 },
+        "note": { "type": "string", "maxLength": 300 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "vatAmount": { "type": "number" },
+        "serviceChargeAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "debtAmount": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 40 },
+        "isHidden": { "type": "boolean" },
+        "staffName": { "type": "string", "maxLength": 80 },
+        "shiftId": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "billNumber", "orderType", "status", "items", "totalAmount", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Registered customer and loyalty member profile",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "memberCode": { "type": "string", "maxLength": 64 },
+        "tier": { "type": "string", "enum": ["Bronze", "Silver", "Gold", "Platinum", "Diamond"] },
+        "points": { "type": "number" },
+        "scanCount": { "type": "number" },
+        "visitCount": { "type": "number" },
+        "totalSpent": { "type": "number" },
+        "creditBalance": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "name", "phone", "memberCode", "tier", "points", "scanCount", "createdAt", "updatedAt"]
+    },
+    "Ingredient": {
+      "title": "Ingredient",
+      "description": "Kitchen/bar raw ingredient inventory",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "unit": { "type": "string", "maxLength": 32 },
+        "stockQty": { "type": "number" },
+        "minThreshold": { "type": "number" },
+        "costPerUnit": { "type": "number" },
+        "supplierName": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "name", "unit", "stockQty", "minThreshold", "updatedAt"]
+    },
+    "StockLog": {
+      "title": "StockLog",
+      "description": "Audit log of inventory adjustments",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "targetName": { "type": "string", "maxLength": 120 },
+        "changeQty": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 120 },
+        "staffName": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "targetName", "changeQty", "reason", "createdAt"]
+    },
+    "BeerDeposit": {
+      "title": "BeerDeposit",
+      "description": "Customer bottle/beer storage record",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "depositCode": { "type": "string", "maxLength": 40 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "customerPhone": { "type": "string", "maxLength": 32 },
+        "itemName": { "type": "string", "maxLength": 120 },
+        "qtyRemaining": { "type": "number" },
+        "qtyTotal": { "type": "number" },
+        "expiryDate": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["active", "redeemed", "expired"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "depositCode", "customerName", "itemName", "qtyRemaining", "status", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Employee profile, role level, PIN, and attendance",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "roleLevel": { "type": "string", "maxLength": 40 },
+        "pinCode": { "type": "string", "maxLength": 16 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "isActive": { "type": "boolean" },
+        "isClockedIn": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "name", "roleLevel", "isActive", "updatedAt"]
+    },
+    "Shift": {
+      "title": "Shift",
+      "description": "POS register shift record",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "staffName": { "type": "string", "maxLength": 100 },
+        "openingCash": { "type": "number" },
+        "closingCash": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "openedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "staffName", "openingCash", "status", "openedAt", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Full POS and notification configuration",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "storeName": { "type": "string", "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "openHours": { "type": "string", "maxLength": 80 },
+        "autoHideBillMinutes": { "type": "number" },
+        "soundOnlineBooking": { "type": "boolean" },
+        "soundKitchenReady": { "type": "boolean" },
+        "soundVolume": { "type": "number" },
+        "loyaltyScanBonus": { "type": "number" },
+        "loyaltyPointsPer10k": { "type": "number" },
+        "loyaltySilverPts": { "type": "number" },
+        "loyaltyGoldPts": { "type": "number" },
+        "loyaltyPlatinumPts": { "type": "number" },
+        "loyaltyDiamondPts": { "type": "number" },
+        "vatRate": { "type": "number" },
+        "serviceChargeRate": { "type": "number" },
+        "cardFeePercent": { "type": "number" },
+        "currencyRateTHB": { "type": "number" },
+        "currencyRateUSD": { "type": "number" },
+        "autoPrintKitchen": { "type": "boolean" },
+        "allowPartialPayment": { "type": "boolean" },
+        "receiptFooter": { "type": "string", "maxLength": 200 },
+        "cfdMessage": { "type": "string", "maxLength": 200 },
+        "banks": { "type": "array" },
+        "deliveryProviders": { "type": "array" },
+        "managerPin": { "type": "string", "maxLength": 16 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "storeName", "autoHideBillMinutes", "soundOnlineBooking", "soundKitchenReady", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable operational audit record",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64 },
+        "action": { "type": "string", "maxLength": 80 },
+        "actorName": { "type": "string", "maxLength": 100 },
+        "details": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "action", "actorName", "details", "createdAt"]
+    },
+    "StaffAccess": {
+      "title": "StaffAccess",
+      "description": "Authorized Firebase UID for staff access",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "manager", "cashier", "waiter", "chef"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/store_public/{branchId}": {
+      "schema": { "$ref": "#/entities/StorePublic" },
+      "description": "Public store info for QR self-ordering"
+    },
+    "/menu_items/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Menu items catalog"
+    },
+    "/zones/{zoneId}": {
+      "schema": { "$ref": "#/entities/Zone" },
+      "description": "Seating zones"
+    },
+    "/tables/{tableId}": {
+      "schema": { "$ref": "#/entities/DiningTable" },
+      "description": "Dining tables and live occupancy status"
+    },
+    "/promotions/{promoId}": {
+      "schema": { "$ref": "#/entities/Promotion" },
+      "description": "Store promotions and coupon codes"
+    },
+    "/online_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OnlineOrder" },
+      "description": "Customer QR mobile orders and reservations"
+    },
+    "/online_order_tickets/{orderId}": {
+      "schema": { "$ref": "#/entities/OnlineOrderTicket" },
+      "description": "Non-PII live order tracking status for customers"
+    },
+    "/bills/{billId}": {
+      "schema": { "$ref": "#/entities/Bill" },
+      "description": "POS bills and kitchen orders"
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Registered customer and loyalty member records"
+    },
+    "/ingredients/{ingredientId}": {
+      "schema": { "$ref": "#/entities/Ingredient" },
+      "description": "Raw ingredient inventory"
+    },
+    "/stock_logs/{logId}": {
+      "schema": { "$ref": "#/entities/StockLog" },
+      "description": "Stock change history"
+    },
+    "/beer_deposits/{depositId}": {
+      "schema": { "$ref": "#/entities/BeerDeposit" },
+      "description": "Customer bottle deposits"
+    },
+    "/staff_members/{memberId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff accounts and attendance"
+    },
+    "/shifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/Shift" },
+      "description": "Cash register shifts"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Private POS, sound, and loyalty configuration"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable operational audit logs"
+    },
+    "/staff_users/{userId}": {
+      "schema": { "$ref": "#/entities/StaffAccess" },
+      "description": "Staff UID allowlist managed by Admin"
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/StaffAccess" },
+      "description": "Admin UID allowlist"
+    }
+  }
+}
